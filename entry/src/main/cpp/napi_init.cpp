@@ -1,42 +1,82 @@
 #include "napi/native_api.h"
+#include <hilog/log.h>
+#include <hitrace/trace.h>
+#include <vector>
+#include <string>
 
+#undef LOG_DOMAIN
+#undef LOG_TAG
+#define LOG_DOMAIN 0x3200
+#define LOG_TAG "CAPI_TEST"
 
+void TestGroup1() {
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "Starting Group 1 Tests");
 
-static napi_value Add(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = {nullptr};
+    // OH_HiTrace_BeginChain
+    HiTraceId id = OH_HiTrace_BeginChain("TestChain", HITRACE_FLAG_DEFAULT);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_BeginChain executed");
 
-    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    // OH_HiTrace_IsIdValid
+    bool isValid = OH_HiTrace_IsIdValid(&id);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_IsIdValid: %{public}d", isValid);
+    // Log: OH_HiTrace_IsIdValid: 1
 
-    napi_valuetype valuetype0;
-    napi_typeof(env, args[0], &valuetype0);
+    // OH_HiTrace_GetId
+    HiTraceId currentId = OH_HiTrace_GetId();
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_GetId executed");
+    // Log: OH_HiTrace_GetId executed
 
-    napi_valuetype valuetype1;
-    napi_typeof(env, args[1], &valuetype1);
+    // OH_HiTrace_GetChainId
+    uint64_t chainId = OH_HiTrace_GetChainId(&id);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_GetChainId: %{public}llu", (unsigned long long)chainId);
+    // Log: OH_HiTrace_GetChainId: 761859381616345331
 
-    double value0;
-    napi_get_value_double(env, args[0], &value0);
+    // OH_HiTrace_SetChainId
+    HiTraceId newId;
+    OH_HiTrace_InitId(&newId);
+    OH_HiTrace_SetChainId(&newId, chainId);
+    uint64_t newChainId = OH_HiTrace_GetChainId(&newId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_SetChainId executed, verified: %{public}d", chainId == newChainId);
+    // Log: OH_HiTrace_SetChainId executed, verified: 1
 
-    double value1;
-    napi_get_value_double(env, args[1], &value1);
+    // OH_HiTrace_IdToBytes & OH_HiTrace_IdFromBytes
+    uint8_t bytes[128] = {0};
+    int len = OH_HiTrace_IdToBytes(&id, bytes, sizeof(bytes));
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_IdToBytes len: %{public}d", len);
+    // Log: OH_HiTrace_IdToBytes len: 16
+    
+    if (len > 0) {
+        HiTraceId fromBytesId;
+        OH_HiTrace_InitId(&fromBytesId);
+        OH_HiTrace_IdFromBytes(&fromBytesId, bytes, len);
+        uint64_t fromBytesChainId = OH_HiTrace_GetChainId(&fromBytesId);
+        OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_IdFromBytes executed, match: %{public}d", chainId == fromBytesChainId);
+        // Log: OH_HiTrace_IdFromBytes executed, match: 1
+    }
 
-    napi_value sum;
-    napi_create_double(env, value0 + value1, &sum);
+    // OH_HiTrace_SetId
+    OH_HiTrace_SetId(&newId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_SetId executed");
+    // Log: OH_HiTrace_SetId executed
 
-    return sum;
+    // OH_HiTrace_ClearId
+    OH_HiTrace_ClearId();
+    HiTraceId clearedId = OH_HiTrace_GetId();
+    bool isClearedValid = OH_HiTrace_IsIdValid(&clearedId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_ClearId executed, is valid: %{public}d", isClearedValid);
+    // Log: OH_HiTrace_ClearId executed, is valid: 0
 
+    // OH_HiTrace_EndChain
+    OH_HiTrace_BeginChain("TestChain2", HITRACE_FLAG_DEFAULT);
+    OH_HiTrace_EndChain();
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_EndChain executed");
+    // Log: OH_HiTrace_EndChain executed
 }
-
-
 
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
-    napi_property_descriptor desc[] = {
-        { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
-    };
-    napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+    TestGroup1();
     return exports;
 }
 EXTERN_C_END
