@@ -39,7 +39,10 @@ echo "=== Step 3: Build HAP ==="
   --incremental \
   --daemon
 
-echo "=== Step 4: Install HAP ==="
+echo "=== Step 4: Uninstall existing HAP ==="
+"$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" uninstall "$BUNDLE_NAME" || true
+
+echo "=== Step 5: Install HAP ==="
 HAP_DIR="$HARMONY_APP_DIR/$ENTRY_MODULE_DIR/build/default/outputs/default"
 HAP_FILE="$HAP_DIR/entry-default-unsigned.hap"
 
@@ -50,15 +53,15 @@ fi
 
 "$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" install "$HAP_FILE"
 
-echo "=== Step 5: Clear Logs ==="
+echo "=== Step 6: Clear Logs ==="
 "$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" shell hilog -r
 
-echo "=== Step 6: Launch App ==="
+echo "=== Step 7: Launch App ==="
 "$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" shell aa start \
   -a "$ABILITY_NAME" \
   -b "$BUNDLE_NAME"
 
-echo "=== Step 7: Read Logs ==="
+echo "=== Step 8: Read Logs ==="
 # Allow some time for the app to start and logs to be generated
 sleep 5
-"$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" shell hilog -x | grep "entry" | head -n 100
+"$DEVECO_DIR/Contents/sdk/default/openharmony/toolchains/hdc" shell hilog -x -T CAPI_TEST
