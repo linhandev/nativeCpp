@@ -1,8 +1,33 @@
 #include "napi/native_api.h"
+#include <stdbool.h>
+#include <thread>
+#include <chrono>
 
 #define LOG_DOMAIN 0
 #define LOG_TAG "CAPI_TEST"
 #include "hilog/log.h"
+#include "hicollie/hicollie.h"
+
+// Group 1: StuckDetection + Report. Report must be called from inside the StuckDetection task.
+static void HiCollie_StuckTask(void)
+{
+    bool isSixSecond = false;
+    HiCollie_ErrorCode r = OH_HiCollie_Report(&isSixSecond);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG,
+        "OH_HiCollie_Report in task: %{public}d", (int)r);
+}
+
+static void RunHiCollieGroup1(void)
+{
+    HiCollie_ErrorCode r = OH_HiCollie_Init_StuckDetection(HiCollie_StuckTask);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG,
+        "OH_HiCollie_Init_StuckDetection: %{public}d", (int)r);
+    // Success log: I A00000/CAPI_TEST: OH_HiCollie_Init_StuckDetection: 0
+    // OH_HiCollie_Report is called from HiCollie_StuckTask (runs every 3s); success 0 when run in task context.
+    if (r == HICOLLIE_SUCCESS) {
+        std::this_thread::sleep_for(std::chrono::seconds(5));
+    }
+}
 
 static napi_value Add(napi_env env, napi_callback_info info)
 {
@@ -27,6 +52,7 @@ EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "%{public}s", "Init");
+    std::thread(RunHiCollieGroup1).detach();
     napi_property_descriptor desc[] = {
         { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
