@@ -1,8 +1,29 @@
 #include "napi/native_api.h"
+#include <thread>
+#include <chrono>
 
 #define LOG_DOMAIN 0
 #define LOG_TAG "CAPI_TEST"
 #include "hilog/log.h"
+#include "hicollie/hicollie.h"
+
+// Group 3: Init_JankDetection. beginFunc/endFunc both set or both null; call from non-main thread.
+static void JankBegin(const char* eventName) { (void)eventName; }
+static void JankEnd(const char* eventName) { (void)eventName; }
+
+static void RunHiCollieGroup3(void)
+{
+    OH_HiCollie_BeginFunc beginF = JankBegin;
+    OH_HiCollie_EndFunc endF = JankEnd;
+    HiCollie_DetectionParam param = { 0, 0 };
+    HiCollie_ErrorCode r = OH_HiCollie_Init_JankDetection(&beginF, &endF, param);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG,
+        "OH_HiCollie_Init_JankDetection: %{public}d", (int)r);
+    // Success log: I A00000/CAPI_TEST: OH_HiCollie_Init_JankDetection: 0
+    if (r == HICOLLIE_SUCCESS) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+}
 
 static napi_value Add(napi_env env, napi_callback_info info)
 {
@@ -27,6 +48,7 @@ EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "%{public}s", "Init");
+    std::thread(RunHiCollieGroup3).detach();
     napi_property_descriptor desc[] = {
         { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
