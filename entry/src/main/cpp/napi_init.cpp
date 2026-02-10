@@ -1,42 +1,79 @@
 #include "napi/native_api.h"
+#include <hilog/log.h>
+#include <hitrace/trace.h>
+#include <vector>
+#include <string>
 
+#undef LOG_DOMAIN
+#undef LOG_TAG
+#define LOG_DOMAIN 0x3200
+#define LOG_TAG "CAPI_TEST"
 
+void TestGroup2() {
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "Starting Group 2 Tests");
 
-static napi_value Add(napi_env env, napi_callback_info info)
-{
-    size_t argc = 2;
-    napi_value args[2] = {nullptr};
+    HiTraceId chainId = OH_HiTrace_BeginChain("ChainForSpan", HITRACE_FLAG_DEFAULT);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "Chain started");
 
-    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
+    // OH_HiTrace_CreateSpan
+    HiTraceId spanId = OH_HiTrace_CreateSpan();
+    bool isSpanValid = OH_HiTrace_IsIdValid(&spanId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_CreateSpan executed, valid: %{public}d", isSpanValid);
+    // Log: OH_HiTrace_CreateSpan executed, valid: 1
 
-    napi_valuetype valuetype0;
-    napi_typeof(env, args[0], &valuetype0);
+    // OH_HiTrace_GetSpanId
+    uint64_t spanIdVal = OH_HiTrace_GetSpanId(&spanId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_GetSpanId: %{public}llu", (unsigned long long)spanIdVal);
+    // Log: OH_HiTrace_GetSpanId: <some value>
 
-    napi_valuetype valuetype1;
-    napi_typeof(env, args[1], &valuetype1);
+    // OH_HiTrace_SetSpanId
+    HiTraceId newId = chainId; // Start with a valid ID
+    OH_HiTrace_SetSpanId(&newId, spanIdVal);
+    uint64_t newSpanIdVal = OH_HiTrace_GetSpanId(&newId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_SetSpanId executed, match: %{public}d", spanIdVal == newSpanIdVal);
+    // Log: OH_HiTrace_SetSpanId executed, match: 1
 
-    double value0;
-    napi_get_value_double(env, args[0], &value0);
+    // OH_HiTrace_GetParentSpanId
+    uint64_t parentSpanId = OH_HiTrace_GetParentSpanId(&spanId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_GetParentSpanId: %{public}llu", (unsigned long long)parentSpanId);
+    // Log: OH_HiTrace_GetParentSpanId: <some value>
 
-    double value1;
-    napi_get_value_double(env, args[1], &value1);
+    // OH_HiTrace_SetParentSpanId
+    OH_HiTrace_SetParentSpanId(&newId, 12345);
+    uint64_t newParentSpanId = OH_HiTrace_GetParentSpanId(&newId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_SetParentSpanId executed, match: %{public}d", 12345 == newParentSpanId);
+    // Log: OH_HiTrace_SetParentSpanId executed, match: 1
 
-    napi_value sum;
-    napi_create_double(env, value0 + value1, &sum);
+    // OH_HiTrace_GetFlags
+    int flags = OH_HiTrace_GetFlags(&chainId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_GetFlags: %{public}d", flags);
+    // Log: OH_HiTrace_GetFlags: 0
 
-    return sum;
+    // OH_HiTrace_IsFlagEnabled
+    bool isEnabled = OH_HiTrace_IsFlagEnabled(&chainId, HITRACE_FLAG_INCLUDE_ASYNC);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_IsFlagEnabled (ASYNC): %{public}d", isEnabled);
+    // Log: OH_HiTrace_IsFlagEnabled (ASYNC): 0
 
+    // OH_HiTrace_EnableFlag
+    OH_HiTrace_EnableFlag(&chainId, HITRACE_FLAG_INCLUDE_ASYNC);
+    bool isEnabledAfter = OH_HiTrace_IsFlagEnabled(&chainId, HITRACE_FLAG_INCLUDE_ASYNC);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_EnableFlag executed, enabled: %{public}d", isEnabledAfter);
+    // Log: OH_HiTrace_EnableFlag executed, enabled: 1
+
+    // OH_HiTrace_SetFlags
+    HiTraceId flagId = chainId;
+    OH_HiTrace_SetFlags(&flagId, HITRACE_FLAG_NO_BE_INFO);
+    int newFlags = OH_HiTrace_GetFlags(&flagId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "OH_HiTrace_SetFlags executed, flags: %{public}d", newFlags);
+    // Log: OH_HiTrace_SetFlags executed, flags: 8 (1<<3)
+
+    OH_HiTrace_EndChain();
 }
-
-
 
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
-    napi_property_descriptor desc[] = {
-        { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
-    };
-    napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
+    TestGroup2();
     return exports;
 }
 EXTERN_C_END
