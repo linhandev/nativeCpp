@@ -1,8 +1,35 @@
 #include "napi/native_api.h"
+#include <thread>
+#include <chrono>
 
 #define LOG_DOMAIN 0
 #define LOG_TAG "CAPI_TEST"
 #include "hilog/log.h"
+#include "hicollie/hicollie.h"
+
+// Group 4: SetTimer + CancelTimer. Use HICOLLIE_FLAG_NOOP; call from app thread (not appspawn/native process).
+static void TimerCallback(void* arg) { (void)arg; }
+
+static void RunHiCollieGroup4(void)
+{
+    int timerId = 0;
+    HiCollie_SetTimerParam param = {
+        .name = "CAPI_TEST_TIMER",
+        .timeout = 10,
+        .func = TimerCallback,
+        .arg = nullptr,
+        .flag = HICOLLIE_FLAG_NOOP
+    };
+    HiCollie_ErrorCode r = OH_HiCollie_SetTimer(param, &timerId);
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG,
+        "OH_HiCollie_SetTimer: %{public}d id=%{public}d", (int)r, timerId);
+    // Success log: I A00000/CAPI_TEST: OH_HiCollie_SetTimer: 0 id=3
+    if (r == HICOLLIE_SUCCESS) {
+        OH_HiCollie_CancelTimer(timerId);
+        OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "%{public}s", "OH_HiCollie_CancelTimer done");
+        // Success: I A00000/CAPI_TEST: OH_HiCollie_CancelTimer done
+    }
+}
 
 static napi_value Add(napi_env env, napi_callback_info info)
 {
@@ -27,6 +54,7 @@ EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
     OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG, "%{public}s", "Init");
+    std::thread(RunHiCollieGroup4).detach();
     napi_property_descriptor desc[] = {
         { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
