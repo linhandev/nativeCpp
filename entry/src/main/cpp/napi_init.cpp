@@ -1,6 +1,14 @@
 #include "napi/native_api.h"
 
-
+#ifndef LOG_TAG
+#define LOG_TAG "CAPI_TEST"
+#endif
+#ifndef LOG_DOMAIN
+#define LOG_DOMAIN 0x0201
+#endif
+#include "hilog/log.h"
+#include "bundle/native_interface_bundle.h"
+#include "bundle/ability_resource_info.h"
 
 static napi_value Add(napi_env env, napi_callback_info info)
 {
@@ -33,6 +41,18 @@ static napi_value Add(napi_env env, napi_callback_info info)
 EXTERN_C_START
 static napi_value Init(napi_env env, napi_value exports)
 {
+    // --- Group 1: OH_NativeBundle_GetSize (testee) ---
+    int capiSize = OH_NativeBundle_GetSize();
+    OH_LOG_Print(LOG_APP, LOG_INFO, LOG_DOMAIN, LOG_TAG,
+        "OH_NativeBundle_GetSize() = %{public}d", capiSize);
+    // Success (confirmed by build_and_run.sh): OH_NativeBundle_GetSize() returns positive struct size.
+    // Example success log (as-is): "02-10 21:22:50.637 11823 11823 I A00201/CAPI_TEST: OH_NativeBundle_GetSize() = 48"
+    // View: hdc shell hilog -T CAPI_TEST -x
+    if (capiSize <= 0) {
+        OH_LOG_Print(LOG_APP, LOG_ERROR, LOG_DOMAIN, LOG_TAG,
+            "OH_NativeBundle_GetSize failed: %{public}d", capiSize);
+    }
+
     napi_property_descriptor desc[] = {
         { "add", nullptr, Add, nullptr, nullptr, nullptr, napi_default, nullptr }
     };
